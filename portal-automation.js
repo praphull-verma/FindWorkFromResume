@@ -197,7 +197,9 @@ async function uploadResume(page, selector, resumeFile) {
 }
 
 function browserProfileDir() {
-  const dir = path.join(process.cwd(), 'data', 'browser-profile');
+  const dir = process.env.VERCEL
+    ? path.join('/tmp', 'data', 'browser-profile')
+    : path.join(process.cwd(), 'data', 'browser-profile');
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }

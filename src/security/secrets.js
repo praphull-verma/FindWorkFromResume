@@ -38,7 +38,7 @@ function getConfig() {
     scanIntervalHours: Number(process.env.SCAN_INTERVAL_HOURS || 6),
     maxRetries: Number(process.env.MAX_RETRIES || 3),
     browserHeadless: process.env.BROWSER_HEADLESS !== 'false',
-    screenshotsDir: process.env.SCREENSHOTS_DIR || 'data/screenshots',
+    screenshotsDir: process.env.SCREENSHOTS_DIR || (process.env.VERCEL ? '/tmp/data/screenshots' : 'data/screenshots'),
     logLevel: process.env.LOG_LEVEL || 'info'
   };
 }
