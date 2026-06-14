@@ -1,0 +1,20 @@
+{
+  "name": "resumepilot",
+  "version": "2.0.0",
+  "description": "AI-powered job search, application drafting, and automated submission assistant",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node tests/resume-parser.test.js && node tests/scorer.test.js && node tests/normalizer.test.js && node tests/draft-generator.test.js",
+    "test:parser": "node tests/resume-parser.test.js",
+    "test:scorer": "node tests/scorer.test.js",
+    "test:normalizer": "node tests/normalizer.test.js",
+    "test:drafts": "node tests/draft-generator.test.js"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^4.8.69",
+    "playwright": "^1.55.0"
+  }
+}
