@@ -14,6 +14,7 @@
     "test:drafts": "node tests/draft-generator.test.js"
   },
   "dependencies": {
+    "@vercel/speed-insights": "^2.0.0",
     "pdfjs-dist": "^4.8.69",
     "playwright": "^1.55.0"
   }
