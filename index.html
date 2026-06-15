@@ -28,6 +28,9 @@
         <button class="tab-btn" data-tab="search" id="tab-search">
           <span class="tab-icon">🔍</span> <span class="tab-label">Jobs</span>
         </button>
+        <button class="tab-btn" data-tab="intelligence" id="tab-intelligence">
+          <span class="tab-icon">🧠</span> <span class="tab-label">Intelligence</span>
+        </button>
         <button class="tab-btn" data-tab="drafts" id="tab-drafts">
           <span class="tab-icon">📝</span> <span class="tab-label">Drafts</span>
         </button>
@@ -195,6 +198,65 @@
           <div class="card" style="margin-top: 16px;">
             <h3>Parsed Profile Data</h3>
             <pre id="parsedProfile" class="code-block" style="max-height: 400px;"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Career Intelligence Engine -->
+    <section class="tab-content" id="panel-intelligence">
+      <div class="section-header">
+        <h2>Career Intelligence Engine</h2>
+        <div class="section-actions">
+          <button id="intRefreshStatsBtn" class="btn btn-ghost" type="button">Refresh Data</button>
+          <button id="intStartScanBtn" class="btn btn-primary" type="button">Run Global Scan</button>
+        </div>
+      </div>
+      <div class="intelligence-layout">
+        <!-- Dashboard Top Stats -->
+        <div class="int-stats-grid" id="intStatsGrid">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="int-main-split">
+          <!-- Left Col: Discover & Watchlists -->
+          <div class="int-col int-col-left">
+            <div class="card int-card">
+              <h3>Company Discovery</h3>
+              <p class="text-sm text-secondary">Discover career pages and extract ATS metadata automatically.</p>
+              <div class="int-discovery-form">
+                <input type="text" id="intDiscoveryInput" class="input-field" placeholder="Company name or domain (e.g., openai.com)">
+                <button id="intDiscoverBtn" class="btn btn-secondary">Discover</button>
+              </div>
+              <div id="intDiscoveryResult" class="int-discovery-result"></div>
+            </div>
+
+            <div class="card int-card">
+              <h3>Active Watchlists</h3>
+              <div id="intWatchlistsContainer" class="int-watchlists-list">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Col: Live Activity & Matches -->
+          <div class="int-col int-col-right">
+            <div class="card int-card">
+              <h3>Recent Job Openings</h3>
+              <div id="intActivityFeed" class="int-activity-feed">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <div class="card int-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3>Recent Perfect Matches</h3>
+                <span class="badge status-success" style="font-size: 0.75rem;">≥80% Match</span>
+              </div>
+              <div id="intMatchesContainer" class="int-matches-list">
+                <!-- Populated by JS -->
+              </div>
+            </div>
           </div>
         </div>
       </div>

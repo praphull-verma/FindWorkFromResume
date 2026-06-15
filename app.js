@@ -20,9 +20,8 @@ document.addEventListener('DOMContentLoaded', () => {
   bindTabs();
   bindProfileEvents();
   bindSearchEvents();
-  bindApplicationEvents();
-  bindSettingsEvents();
-  bindDrawer();
+  bindIntelligenceEvents();
+  refreshAll();
   bindSidebar();
   renderAll();
   requestNotificationPermission();
@@ -62,10 +61,12 @@ function bindSidebar() {
   if (btn && sidebar) {
     btn.addEventListener('click', () => {
       sidebar.classList.toggle('collapsed');
+      document.querySelector('.app-shell').classList.toggle('sidebar-collapsed', sidebar.classList.contains('collapsed'));
       localStorage.setItem('rp-sidebar', sidebar.classList.contains('collapsed') ? '1' : '0');
     });
     if (localStorage.getItem('rp-sidebar') === '1') {
       sidebar.classList.add('collapsed');
+      document.querySelector('.app-shell').classList.add('sidebar-collapsed');
     }
   }
 }
@@ -355,7 +356,7 @@ function renderJobs() {
           </div>
         ` : ''}
         <div class="action-row">
-          ${(job.applicationUrl || job.url) ? `<a href="${esc(job.applicationUrl || job.url)}" target="_blank" rel="noopener" class="btn btn-success btn-sm apply-link">Apply ↗</a>` : ''}
+          ${(job.applicationUrl || job.url) ? `<a href="#" onclick="window.trackAndApply(event, '${esc(job.applicationUrl || job.url)}', '${encodeURIComponent(job.title || '')}', '${encodeURIComponent(job.company || '')}', '${encodeURIComponent(job.location || '')}')" class="btn btn-success btn-sm apply-link">Apply 🚀</a>` : ''}
           <button class="btn btn-primary btn-sm draft-btn" data-job-id="${esc(job.id)}">Draft Application</button>
           <button class="btn btn-secondary btn-sm save-btn" data-job-id="${esc(job.id)}">Save to Queue</button>
           ${job.url && job.url !== job.applicationUrl ? `<a href="${esc(job.url)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">View Job ↗</a>` : ''}
@@ -560,7 +561,8 @@ async function renderApplications() {
     
     // Map legacy 'Submitted' to 'Applied'
     apps.forEach(a => {
-      if (a.status === 'Submitted') a.status = 'Applied';
+      if (a.status === 'Submitted' || a.status === 'applied') a.status = 'Applied';
+      if (a.status === 'wishlist') a.status = 'Wishlist';
     });
 
     const el = $('applicationsList');
@@ -1205,3 +1207,285 @@ async function apiDelete(path) {
   }
   return res.json();
 }
+
+// ============================================================================
+// CAREER INTELLIGENCE ENGINE
+// ============================================================================
+
+function bindIntelligenceEvents() {
+  const btnDiscover = $('intDiscoverBtn');
+  const inputDiscover = $('intDiscoveryInput');
+  const btnRefresh = $('intRefreshStatsBtn');
+  const btnScan = $('intStartScanBtn');
+  const tabBtn = $('tab-intelligence');
+
+  if (tabBtn) {
+    tabBtn.addEventListener('click', loadIntelligenceDashboard);
+  }
+
+  if (btnDiscover && inputDiscover) {
+    btnDiscover.addEventListener('click', async () => {
+      const val = inputDiscover.value.trim();
+      if (!val) return;
+      btnDiscover.disabled = true;
+      btnDiscover.textContent = 'Discovering...';
+      const resultEl = $('intDiscoveryResult');
+      resultEl.innerHTML = '';
+      
+      try {
+        const res = await apiPost('/api/intelligence/companies/discover', { name: val, domain: val });
+        if (res.error) throw new Error(res.error);
+        const comp = res.company;
+        resultEl.innerHTML = `
+          <div class="int-discovery-success">
+            <strong>✓ Discovered:</strong> ${comp.companyName} <br/>
+            <span style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px; display: block;">
+              ATS: ${comp.atsProvider || 'Unknown'} | Jobs URL: <a href="${comp.careerUrl}" target="_blank" style="color: var(--accent);">${comp.careerUrl || 'N/A'}</a>
+            </span>
+            <div style="margin-top: 12px;">
+              <button id="intFetchCompanyJobsBtn" class="btn btn-primary btn-sm" style="font-size: 0.8rem; padding: 4px 12px;">Fetch Jobs</button>
+            </div>
+            <div id="intCompanyJobsList" style="margin-top: 12px; max-height: 250px; overflow-y: auto; display: none; background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px;"></div>
+          </div>
+        `;
+        
+        const fetchBtn = $('intFetchCompanyJobsBtn');
+        const jobsList = $('intCompanyJobsList');
+        
+        if (fetchBtn) {
+          fetchBtn.addEventListener('click', async () => {
+            fetchBtn.disabled = true;
+            fetchBtn.textContent = 'Scraping...';
+            jobsList.style.display = 'block';
+            jobsList.innerHTML = '<div style="font-size: 0.85rem; color: var(--text-secondary); text-align: center; padding: 10px;">Connecting to ATS...</div>';
+            
+            try {
+              // 1. Force scan for this specific company
+              const scanRes = await apiPost('/api/intelligence/scan', { companyId: comp.id });
+              
+              if (scanRes.error) throw new Error(scanRes.error);
+              
+              // 2. Fetch the jobs from the database
+              const jobsRes = await apiGet(`/api/intelligence/jobs?companyId=${comp.id}&limit=50`);
+              const jobs = jobsRes.jobs || [];
+              
+              if (jobs.length === 0) {
+                jobsList.innerHTML = '<div style="font-size: 0.85rem; color: var(--text-secondary); text-align: center; padding: 10px;">No jobs found or scraping failed.</div>';
+              } else {
+                jobsList.innerHTML = `
+                  <div style="font-size: 0.8rem; font-weight: bold; margin-bottom: 8px; color: var(--text-secondary);">Found ${jobsRes.total || jobs.length} jobs:</div>
+                  ${jobs.map(j => `
+                    <div style="padding: 6px; border-bottom: 1px solid var(--border-color); font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center;">
+                      <div>
+                        <a href="${j.applicationUrl || '#'}" target="_blank" style="color: var(--text-color); text-decoration: none; font-weight: 500;">${j.title}</a>
+                        <div style="color: var(--text-secondary); font-size: 0.75rem; margin-top: 2px;">
+                          ${j.location || 'Remote'} ${j.salaryMin ? `• ${j.currency} ${j.salaryMin.toLocaleString()}+` : ''}
+                        </div>
+                      </div>
+                      <div style="display: flex; gap: 6px;">
+                        <button class="btn btn-ghost btn-sm" onclick="window.addToTracker(event, '${j.applicationUrl || '#'}', '${encodeURIComponent(j.title || '')}', '${encodeURIComponent(j.company || '')}', '${encodeURIComponent(j.location || '')}')" style="font-size: 0.7rem; padding: 2px 6px;">+ Track</button>
+                        <button class="btn btn-primary btn-sm" onclick="window.trackAndApply(event, '${j.applicationUrl || '#'}', '${encodeURIComponent(j.title || '')}', '${encodeURIComponent(j.company || '')}', '${encodeURIComponent(j.location || '')}')" style="font-size: 0.7rem; padding: 2px 6px;">Apply 🚀</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                `;
+              }
+              
+              // Refresh dashboard stats
+              loadIntelligenceDashboard();
+              
+            } catch (err) {
+              jobsList.innerHTML = `<div style="font-size: 0.85rem; color: #ef4444; padding: 10px;">Scraping failed: ${err.message}</div>`;
+            } finally {
+              fetchBtn.disabled = false;
+              fetchBtn.textContent = 'Fetch Jobs';
+            }
+          });
+        }
+
+        inputDiscover.value = '';
+        setTimeout(loadIntelligenceDashboard, 1000);
+      } catch (err) {
+        alert('Discovery failed: ' + err.message, 'error');
+        resultEl.innerHTML = `<div style="color: #ef4444; padding: 12px; background: rgba(239,68,68,0.1); border-radius: 8px;">Failed: ${err.message}</div>`;
+      } finally {
+        btnDiscover.disabled = false;
+        btnDiscover.textContent = 'Discover';
+      }
+    });
+  }
+
+  if (btnRefresh) {
+    btnRefresh.addEventListener('click', () => {
+      loadIntelligenceDashboard();
+      alert('Data refreshed');
+    });
+  }
+
+  if (btnScan) {
+    btnScan.addEventListener('click', async () => {
+      btnScan.disabled = true;
+      btnScan.textContent = 'Scanning...';
+      try {
+        await apiPost('/api/intelligence/scan', {});
+        alert('Global scan completed successfully', 'success');
+        loadIntelligenceDashboard();
+      } catch (err) {
+        alert('Scan failed: ' + err.message, 'error');
+      } finally {
+        btnScan.disabled = false;
+        btnScan.textContent = 'Run Global Scan';
+      }
+    });
+  }
+}
+
+async function loadIntelligenceDashboard() {
+  try {
+    const data = await apiGet('/api/intelligence/analytics');
+    
+    // Top Stats
+    const statsGrid = $('intStatsGrid');
+    if (statsGrid) {
+      statsGrid.innerHTML = `
+        <div class="int-stat-card">
+          <div class="int-stat-value">${data.summary.activeCompanies || 0}</div>
+          <div class="int-stat-label">Active Companies</div>
+        </div>
+        <div class="int-stat-card">
+          <div class="int-stat-value">${data.summary.activeJobs || 0}</div>
+          <div class="int-stat-label">Monitored Jobs</div>
+        </div>
+        <div class="int-stat-card">
+          <div class="int-stat-value">${data.summary.totalEvents || 0}</div>
+          <div class="int-stat-label">Market Events</div>
+        </div>
+        <div class="int-stat-card">
+          <div class="int-stat-value">${data.scanHealth?.successful || 0}</div>
+          <div class="int-stat-label">Successful Scans</div>
+        </div>
+      `;
+    }
+
+    // Watchlists
+    const wlRes = await apiGet('/api/intelligence/watchlists');
+    const wlContainer = $('intWatchlistsContainer');
+    if (wlContainer && wlRes.watchlists) {
+      if (wlRes.watchlists.length === 0) {
+        wlContainer.innerHTML = `<div class="int-empty-state"><span>📋</span> No watchlists yet. Discover companies to start tracking.</div>`;
+      } else {
+        wlContainer.innerHTML = wlRes.watchlists.map(w => `
+          <div class="int-watchlist-item">
+            <div class="int-watchlist-info">
+              <div class="int-watchlist-icon">${w.icon || '📋'}</div>
+              <div class="int-watchlist-details">
+                <h4>${w.name}</h4>
+                <p>${w.description || 'Monitored companies'}</p>
+              </div>
+            </div>
+            <div class="int-watchlist-meta">
+              <strong>${w.companyCount || 0}</strong>
+              <span>companies</span>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // Activity Feed
+    const eventsRes = await apiGet('/api/intelligence/events?limit=20');
+    const feedContainer = $('intActivityFeed');
+    if (feedContainer && eventsRes.events) {
+      if (eventsRes.events.length === 0) {
+        feedContainer.innerHTML = `<div class="int-empty-state"><span>📊</span> No recent activity.</div>`;
+      } else {
+        feedContainer.innerHTML = eventsRes.events.map(e => {
+          let icon = 'ℹ️';
+          let eClass = '';
+          let title = 'Update';
+          let body = 'System recorded an event.';
+          
+          if (e.eventType === 'NEW_JOB') {
+            icon = '✨'; eClass = 'event-new'; title = 'New Position Opened';
+            body = `${e.snapshot?.title} at ${e.snapshot?.company}`;
+          } else if (e.eventType === 'REMOVED_JOB') {
+            icon = '❌'; eClass = 'event-removed'; title = 'Positions Closed';
+            body = `${e.diff?.count || 1} roles were removed.`;
+          } else if (e.eventType === 'SALARY_CHANGED' || e.eventType === 'LOCATION_CHANGED' || e.eventType === 'TITLE_CHANGED') {
+            icon = '✏️'; eClass = 'event-updated'; title = 'Role Updated';
+            body = `${e.diff?.label}: ${e.diff?.oldValue || 'None'} → ${e.diff?.newValue}`;
+          }
+
+          const timeStr = new Date(e.timestamp).toLocaleString();
+          return `
+            <div class="int-event-item ${eClass}">
+              <div class="int-event-icon">${icon}</div>
+              <div class="int-event-content">
+                <h4>${title}</h4>
+                <p>${body}</p>
+                <span class="int-event-time">${timeStr}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // Perfect Matches
+    const matchesRes = await apiGet('/api/intelligence/jobs/matched?minScore=80&limit=5');
+    const matchesContainer = $('intMatchesContainer');
+    if (matchesContainer && matchesRes.jobs) {
+      if (matchesRes.jobs.length === 0) {
+        matchesContainer.innerHTML = `<div class="int-empty-state"><span>🎯</span> No perfect matches found. Ensure your profile is complete.</div>`;
+      } else {
+        matchesContainer.innerHTML = matchesRes.jobs.map(j => `
+          <div class="int-match-card" onclick="window.trackAndApply(event, '${j.applicationUrl || '#'}', '${encodeURIComponent(j.title || '')}', '${encodeURIComponent(j.company || '')}', '${encodeURIComponent(j.location || '')}')">
+            <div class="int-match-score">${j.score}%</div>
+            <div class="int-match-content">
+              <h4 class="int-match-title">${j.title}</h4>
+              <p class="int-match-company">${j.company} • ${j.location || 'Remote'}</p>
+              <div class="int-match-tags">
+                ${j.remote ? '<span class="badge">Remote</span>' : ''}
+                ${j.salaryMin ? `<span class="badge" style="background: rgba(34,197,94,0.1); border-color: rgba(34,197,94,0.3); color: #16a34a;">${j.currency} ${j.salaryMin.toLocaleString()}+</span>` : ''}
+                ${(j.matchedSkills || []).slice(0, 3).map(s => `<span class="badge">${s}</span>`).join('')}
+              </div>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+  } catch (err) {
+    console.error('Failed to load intelligence dashboard', err);
+  }
+}
+
+// --- Global Tracking Functions ---
+window.trackAndApply = async function(e, url, title, company, location) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  try {
+    const jobData = { title: decodeURIComponent(title), company: decodeURIComponent(company), location: decodeURIComponent(location || 'Remote'), applicationUrl: url, source: 'intelligence' };
+    await apiPost('/api/applications', { job: jobData, status: 'Applied' });
+  } catch (err) {
+    console.error('Failed to track application:', err);
+  }
+  if (url && url !== '#') window.open(url, '_blank');
+};
+
+window.addToTracker = async function(e, url, title, company, location) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  try {
+    const jobData = { title: decodeURIComponent(title), company: decodeURIComponent(company), location: decodeURIComponent(location || 'Remote'), applicationUrl: url, source: 'intelligence' };
+    await apiPost('/api/applications', { job: jobData, status: 'Wishlist' });
+    alert('Added to Tracker Wishlist!');
+  } catch (err) {
+    console.error('Failed to track job:', err);
+    alert('Failed to add to tracker.');
+  }
+};

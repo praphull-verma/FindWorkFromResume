@@ -8,6 +8,8 @@ const { handleCors, sendError } = require('./src/middleware');
 const { getConfig, loadEnv } = require('./src/security/secrets');
 const store = require('./src/storage/store');
 const { startScheduler } = require('./src/queue/scheduler');
+const { initDatabase } = require('./src/intelligence/db');
+const { startIntelligenceScheduler } = require('./src/intelligence/intelligence-scheduler');
 
 loadEnv();
 const config = getConfig();
@@ -29,6 +31,7 @@ async function ensureInitialized() {
   if (initialized) return;
   if (!initPromise) {
     initPromise = store.initializeAll().then(() => {
+      initDatabase();
       initialized = true;
     });
   }
@@ -59,7 +62,15 @@ if (require.main === module) {
       try {
         await startScheduler();
       } catch (err) {
-        console.warn('Scheduler initialization skipped:', err.message);
+        console.error('Failed to start submission scheduler:', err.message);
+      }
+
+      // Start Intelligence Engine
+      try {
+        initDatabase();
+        await startIntelligenceScheduler();
+      } catch (err) {
+        console.error('Failed to start intelligence scheduler:', err.message);
       }
     })
     .catch((error) => {

@@ -22,6 +22,8 @@ const { getRunSummaries } = require('./queue/run-summary');
 const { exportAll, importAll } = require('./storage/export-import');
 const audit = require('./logging/audit-log');
 const { maskForLog } = require('./security/masking');
+const { handleIntelligenceRequest } = require('./intelligence/intelligence-router');
+const intelligenceDb = require('./intelligence/db');
 
 const ROOT = process.cwd();
 
@@ -40,6 +42,12 @@ async function handleRequest(req, res) {
       scheduler: getSchedulerStatus(),
       timestamp: new Date().toISOString()
     });
+  }
+
+  // --- Intelligence Engine ---
+  if (pathname.startsWith('/api/intelligence')) {
+    const result = await handleIntelligenceRequest(req, res, pathname, method, url);
+    if (result !== false) return;
   }
 
   // --- Resume ---
