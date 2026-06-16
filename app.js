@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindProfileEvents();
   bindSearchEvents();
   bindIntelligenceEvents();
-  refreshAll();
+  bindDrawer();
   bindSidebar();
   renderAll();
   requestNotificationPermission();
@@ -1392,42 +1392,27 @@ async function loadIntelligenceDashboard() {
       }
     }
 
-    // Activity Feed
-    const eventsRes = await apiGet('/api/intelligence/events?limit=20');
+    // Top Tech News
     const feedContainer = $('intActivityFeed');
-    if (feedContainer && eventsRes.events) {
-      if (eventsRes.events.length === 0) {
-        feedContainer.innerHTML = `<div class="int-empty-state"><span>📊</span> No recent activity.</div>`;
-      } else {
-        feedContainer.innerHTML = eventsRes.events.map(e => {
-          let icon = 'ℹ️';
-          let eClass = '';
-          let title = 'Update';
-          let body = 'System recorded an event.';
-          
-          if (e.eventType === 'NEW_JOB') {
-            icon = '✨'; eClass = 'event-new'; title = 'New Position Opened';
-            body = `${e.snapshot?.title} at ${e.snapshot?.company}`;
-          } else if (e.eventType === 'REMOVED_JOB') {
-            icon = '❌'; eClass = 'event-removed'; title = 'Positions Closed';
-            body = `${e.diff?.count || 1} roles were removed.`;
-          } else if (e.eventType === 'SALARY_CHANGED' || e.eventType === 'LOCATION_CHANGED' || e.eventType === 'TITLE_CHANGED') {
-            icon = '✏️'; eClass = 'event-updated'; title = 'Role Updated';
-            body = `${e.diff?.label}: ${e.diff?.oldValue || 'None'} → ${e.diff?.newValue}`;
-          }
-
-          const timeStr = new Date(e.timestamp).toLocaleString();
-          return `
-            <div class="int-event-item ${eClass}">
-              <div class="int-event-icon">${icon}</div>
-              <div class="int-event-content">
-                <h4>${title}</h4>
-                <p>${body}</p>
-                <span class="int-event-time">${timeStr}</span>
-              </div>
-            </div>
-          `;
-        }).join('');
+    if (feedContainer) {
+      feedContainer.innerHTML = `<div style="text-align:center; padding: 20px; color: var(--text-muted);">Fetching Top Tech News...</div>`;
+      try {
+        const hnRes = await fetch('https://hacker-news.firebaseio.com/v0/topstories.json');
+        const ids = await hnRes.json();
+        const topIds = ids.slice(0, 12);
+        const stories = await Promise.all(topIds.map(id => 
+          fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).then(r => r.json())
+        ));
+        
+        feedContainer.innerHTML = stories.map(s => `
+          <div class="int-event-item" style="padding: 12px; border-bottom: 1px solid var(--border-color);">
+            <h4 style="margin: 0; font-size: 0.95rem;">
+              <a href="${s.url || `https://news.ycombinator.com/item?id=${s.id}`}" target="_blank" style="color: var(--text-color); text-decoration: none;">${s.title}</a>
+            </h4>
+          </div>
+        `).join('');
+      } catch (err) {
+        feedContainer.innerHTML = `<div class="int-empty-state">Failed to load news: ${err.message}</div>`;
       }
     }
 
