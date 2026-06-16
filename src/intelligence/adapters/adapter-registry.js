@@ -14,6 +14,7 @@ const WorkableAdapter = require('./workable-adapter');
 const TeamtailorAdapter = require('./teamtailor-adapter');
 const JobviteAdapter = require('./jobvite-adapter');
 const RecruiteeAdapter = require('./recruitee-adapter');
+const PlaywrightAdapter = require('./playwright-adapter');
 
 class AdapterRegistry {
   constructor(config = {}) {
@@ -33,6 +34,7 @@ class AdapterRegistry {
     this.register('teamtailor', new TeamtailorAdapter(this.config.teamtailor));
     this.register('jobvite', new JobviteAdapter(this.config.jobvite));
     this.register('recruitee', new RecruiteeAdapter(this.config.recruitee));
+    this.register('playwright', new PlaywrightAdapter(this.config.playwright));
   }
 
   register(name, adapter) {

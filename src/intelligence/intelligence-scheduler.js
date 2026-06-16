@@ -169,8 +169,10 @@ async function runIntelligenceScan(options = {}) {
  */
 async function scanCompany(company, registry) {
   if (!company.atsProvider || !company.atsBoardId) {
-    // No ATS info — can't scan via adapters
-    // In Phase 2, this is where Playwright scraper would kick in
+    // No standard ATS — try Playwright scraper if we have a career URL
+    if (company.careerUrl) {
+      return scrapeWithPlaywright(company, registry);
+    }
     db.companies.update(company.id, { status: 'dormant' });
     return { jobsFound: 0, newJobs: 0, updatedJobs: 0, removedJobs: 0, status: 'no-adapter' };
   }
@@ -249,6 +251,49 @@ function configureIntelligenceScheduler(config) {
   }
 
   return db.settings.getAll();
+}
+
+/**
+ * Fallback scraper: use Playwright to extract jobs from a career page.
+ * Invoked when a company has no recognised ATS but does have a careerUrl.
+ */
+async function scrapeWithPlaywright(company, registry) {
+  const playwrightAdapter = registry.get('playwright');
+  if (!playwrightAdapter) {
+    console.warn('Playwright adapter not registered — skipping scrape for', company.companyName);
+    db.companies.update(company.id, { status: 'dormant' });
+    return { jobsFound: 0, newJobs: 0, updatedJobs: 0, removedJobs: 0, status: 'no-playwright' };
+  }
+
+  try {
+    console.log(`Playwright scrape: ${company.companyName} → ${company.careerUrl}`);
+    const fetchedJobs = await playwrightAdapter.fetchJobs(company.careerUrl, {
+      companyName: company.companyName,
+    });
+
+    // Feed into the same change-detection pipeline as ATS adapters
+    const changes = detectChanges(company.id, fetchedJobs);
+
+    db.companies.update(company.id, {
+      lastScanned: new Date().toISOString(),
+      jobCount: fetchedJobs.length,
+      status: 'active',
+      atsProvider: 'playwright',          // Mark as scraped
+    });
+
+    return {
+      jobsFound: fetchedJobs.length,
+      newJobs: changes.newJobs.length,
+      updatedJobs: changes.updatedJobs.length,
+      removedJobs: typeof changes.removedJobs === 'number' ? changes.removedJobs : changes.removedJobs.length,
+      events: changes.events.length,
+      status: 'scraped',
+    };
+  } catch (err) {
+    console.error(`Playwright scrape failed for ${company.companyName}:`, err.message);
+    db.companies.update(company.id, { status: 'error' });
+    throw err;
+  }
 }
 
 module.exports = {
