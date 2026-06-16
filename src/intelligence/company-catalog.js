@@ -22,11 +22,11 @@ const COMPANY_CATALOG = [
   { companyName: 'Anyscale', domain: 'anyscale.com', atsProvider: 'greenhouse', atsBoardId: 'anyscale', industry: 'AI' },
 
   // ─── FAANG+ / Big Tech ─────────────────────────────
-  { companyName: 'Google', domain: 'google.com', atsProvider: 'custom', atsBoardId: null, industry: 'Big Tech', careerUrl: 'https://careers.google.com' },
-  { companyName: 'Apple', domain: 'apple.com', atsProvider: 'custom', atsBoardId: null, industry: 'Big Tech', careerUrl: 'https://jobs.apple.com' },
-  { companyName: 'Microsoft', domain: 'microsoft.com', atsProvider: 'custom', atsBoardId: null, industry: 'Big Tech', careerUrl: 'https://careers.microsoft.com' },
-  { companyName: 'Amazon', domain: 'amazon.com', atsProvider: 'custom', atsBoardId: null, industry: 'Big Tech', careerUrl: 'https://www.amazon.jobs' },
-  { companyName: 'Meta', domain: 'meta.com', atsProvider: 'custom', atsBoardId: null, industry: 'Big Tech', careerUrl: 'https://www.metacareers.com' },
+  { companyName: 'Google', domain: 'google.com', atsProvider: 'custom', atsBoardId: null, industry: 'Big Tech', careerUrl: 'https://careers.google.com/jobs/results/' },
+  { companyName: 'Apple', domain: 'apple.com', atsProvider: 'custom', atsBoardId: null, industry: 'Big Tech', careerUrl: 'https://jobs.apple.com/en-us/search' },
+  { companyName: 'Microsoft', domain: 'microsoft.com', atsProvider: 'custom', atsBoardId: null, industry: 'Big Tech', careerUrl: 'https://jobs.careers.microsoft.com/global/en/search' },
+  { companyName: 'Amazon', domain: 'amazon.com', atsProvider: 'custom', atsBoardId: null, industry: 'Big Tech', careerUrl: 'https://www.amazon.jobs/en/search' },
+  { companyName: 'Meta', domain: 'meta.com', atsProvider: 'custom', atsBoardId: null, industry: 'Big Tech', careerUrl: 'https://www.metacareers.com/jobs/' },
   { companyName: 'Netflix', domain: 'netflix.com', atsProvider: 'lever', atsBoardId: 'netflix', industry: 'Big Tech' },
   { companyName: 'NVIDIA', domain: 'nvidia.com', atsProvider: 'workday', atsBoardId: 'nvidia', industry: 'Big Tech' },
   { companyName: 'Adobe', domain: 'adobe.com', atsProvider: 'workday', atsBoardId: 'adobe', industry: 'Big Tech' },
